@@ -49,6 +49,14 @@ export default function KopisList({ rows }: { rows: KopisRow[] }) {
       return next;
     });
 
+  // date 는 'YYYY-MM-DD' 또는 'YYYY-MM-DD ~ YYYY-MM-DD'. 끝나는 날(뒤 10자)이 오늘(서울)보다 앞이면 지난 공연.
+  const selectPast = () => {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+    const past = selectable.filter((row) => row.date && row.date.slice(-10) < today);
+    if (past.length === 0) return void toast('날짜 지난 공연이 없어요');
+    setSelected(new Set(past.map((row) => row.id)));
+  };
+
   // 추가: 먼저 확인 창(출연진·새 아티스트·공개 여부)을 띄우고, 확인하면 만든다.
   const [preview, setPreview] = useState<KopisAddPreview[]>();
   const openPreview = () =>
@@ -85,10 +93,15 @@ export default function KopisList({ rows }: { rows: KopisRow[] }) {
   return (
     <>
       {selectable.length > 0 && (
-        <label className="mt-4 flex w-fit items-center gap-2 text-xs text-muted-foreground">
-          <Checkbox checked={allSelected} onCheckedChange={(on) => setSelected(on ? new Set(selectable.map((row) => row.id)) : new Set())} />
-          보이는 공연 모두 선택
-        </label>
+        <div className="mt-4 flex items-center gap-4">
+          <label className="flex w-fit items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox checked={allSelected} onCheckedChange={(on) => setSelected(on ? new Set(selectable.map((row) => row.id)) : new Set())} />
+            보이는 공연 모두 선택
+          </label>
+          <button type="button" className="text-xs text-muted-foreground underline underline-offset-2" onClick={selectPast}>
+            날짜 지난 공연 선택
+          </button>
+        </div>
       )}
       <ul className="mt-2 divide-y rounded-md border bg-background">
         {rows.map((row) => (

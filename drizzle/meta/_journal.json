@@ -64,6 +64,13 @@
       "when": 1795761979113,
       "tag": "0008_loose_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796614006756,
+      "tag": "0009_shiny_switch",
+      "breakpoints": true
     }
   ]
 }

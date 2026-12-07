@@ -1,22 +1,7 @@
 // febble 2.0 DB 스키마 (Neon Postgres + Drizzle).
 // src/mocks/ 의 타입을 그대로 옮겼다. 공연·아티스트 id 는 URL 에 쓰는 slug 를 그대로 기본키로 쓴다.
 import { sql } from 'drizzle-orm';
-import {
-  boolean,
-  date,
-  foreignKey,
-  index,
-  integer,
-  jsonb,
-  pgEnum,
-  pgTable,
-  primaryKey,
-  text,
-  time,
-  timestamp,
-  unique,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core';
+import { boolean, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, time, timestamp, unique } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -139,6 +124,8 @@ export const shows = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }),
     /** KOPIS 에서 가져온 공연이면 KOPIS 공연 ID (PF…). 어드민에서 KOPIS 페이지 링크를 보여준다. */
     kopisId: text('kopis_id'),
+    /** Febble Pick 에디터 코멘트. 있으면 Pick 공연이고, 끝나기 전까지 홈 Pick 에 날짜순으로 실린다. */
+    pickComment: text('pick_comment'),
     details: jsonb('details').$type<ShowDetails>(),
     /** 홈 New 섹션은 이 값 최신순. */
     createdAt: createdAt(),
@@ -209,38 +196,6 @@ export const timetableSlots = pgTable(
     // 슬롯의 스테이지가 같은 공연 소속인지 DB 가 보장한다.
     foreignKey({ columns: [t.showId, t.stageId], foreignColumns: [stages.showId, stages.id] }).onDelete('cascade'),
     index('timetable_slots_show_idx').on(t.showId, t.date),
-  ],
-);
-
-// ─── Febble Pick ──────────────────────────────────────────────────
-
-export const pickIssues = pgTable('pick_issues', {
-  vol: integer('vol').primaryKey(),
-  publishedAt: date('published_at').notNull(),
-  curator: text('curator').notNull(),
-  isPublished: boolean('is_published').notNull().default(false),
-  createdAt: createdAt(),
-});
-
-/** 호마다 고른 공연과 에디터 코멘트. isMain 은 호당 하나. */
-export const pickItems = pgTable(
-  'pick_items',
-  {
-    issueVol: integer('issue_vol')
-      .notNull()
-      .references(() => pickIssues.vol, { onDelete: 'cascade' }),
-    showId: text('show_id')
-      .notNull()
-      .references(() => shows.id, { onDelete: 'restrict' }),
-    description: text('description').notNull(),
-    isMain: boolean('is_main').notNull().default(false),
-    position: integer('position').notNull().default(0),
-  },
-  (t) => [
-    primaryKey({ columns: [t.issueVol, t.showId] }),
-    uniqueIndex('pick_items_one_main_uq')
-      .on(t.issueVol)
-      .where(sql`${t.isMain}`),
   ],
 );
 

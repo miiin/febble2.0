@@ -1,4 +1,5 @@
 import { cloneElement, Suspense } from 'react';
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import AddShowToCalendar from '@/components/calendar/AddShowToCalendar';
 import Lineup from '@/components/show/Lineup';
@@ -58,10 +59,24 @@ async function ShowDetail({ id }: { id: string }) {
   return (
     <main>
       <div className="px-4 pt-6">
-        <Thumb src={show.image} alt={show.title} className="aspect-square w-full" />
+        {/* 포스터는 세로로 긴 경우가 많아 자르지 않고 원래 비율 그대로 보여준다. */}
+        {show.image ? (
+          <Image src={show.image} alt={show.title} width={0} height={0} sizes="480px" priority className="h-auto w-full" />
+        ) : (
+          <Thumb alt={show.title} className="aspect-[3/4] w-full" />
+        )}
         <span className="mt-4 inline-block font-plex text-xs italic">{CATEGORY_LABEL[show.category]}</span>
         <h1 className="mt-1 font-display text-[28px] leading-tight tracking-[-0.02em]">{show.title}</h1>
         {show.description && <p className="mt-3 text-sm leading-relaxed tracking-[-0.04em] whitespace-pre-line">{show.description}</p>}
+        {show.pickComment && (
+          <div className="mt-4 border-y border-black py-3">
+            <p className="flex items-baseline">
+              <span className="font-display text-sm font-medium tracking-[-0.02em]">Febble</span>
+              <span className="font-serif text-base">Pick</span>
+            </p>
+            <p className="mt-1 text-sm leading-relaxed tracking-[-0.04em] whitespace-pre-line">{show.pickComment}</p>
+          </div>
+        )}
 
         <dl className="mt-5 border-t border-black text-sm">
           {info.map((row) => (

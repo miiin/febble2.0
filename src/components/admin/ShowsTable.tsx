@@ -22,6 +22,8 @@ export type ShowRow = {
   venue: string;
   isPublished: boolean;
   soldOut: boolean;
+  /** Pick 코멘트가 있는 공연 */
+  isPick: boolean;
   /** 라인업에 연결된 아티스트 이름 */
   lineup: string[];
 };
@@ -91,6 +93,19 @@ const columns: ColumnDef<ShowRow>[] = [
       </span>
     ),
   },
+  {
+    id: 'pick',
+    accessorFn: (row) => (row.isPick ? 'pick' : 'none'),
+    header: 'Pick',
+    filterFn: 'equalsString',
+    // 사이트 배지와 같은 모양 (노란 바탕, 검정 테두리 알약)
+    cell: ({ row }) =>
+      row.original.isPick && (
+        <span className="inline-flex h-5 items-center rounded-[50%] border border-black bg-brand-yellow px-2.5 font-plex text-[11px] leading-none text-black italic">
+          PICK
+        </span>
+      ),
+  },
 ];
 
 export default function ShowsTable({ shows }: { shows: ShowRow[] }) {
@@ -131,6 +146,14 @@ export default function ShowsTable({ shows }: { shows: ShowRow[] }) {
           options: [
             { value: 'published', label: '공개' },
             { value: 'draft', label: '비공개' },
+          ],
+        },
+        {
+          columnId: 'pick',
+          label: 'Pick',
+          options: [
+            { value: 'pick', label: 'Pick' },
+            { value: 'none', label: 'Pick 아님' },
           ],
         },
       ]}

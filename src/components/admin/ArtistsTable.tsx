@@ -48,8 +48,9 @@ const columns: ColumnDef<ArtistRow>[] = [
   },
   {
     id: 'spotify',
+    // 오름차순: 연결 없음 → 있음 (연결할 아티스트가 위로)
+    accessorFn: (row) => (row.spotifyArtistId ? 1 : 0),
     header: 'Spotify',
-    enableSorting: false,
     cell: ({ row }) => <span className="text-xs">{row.original.spotifyArtistId ? '있음' : '—'}</span>,
   },
 ];

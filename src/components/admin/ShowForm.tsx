@@ -22,6 +22,7 @@ import type { ShowForEdit } from '@/lib/admin/queries';
 import { uploadImage } from '@/lib/admin/mediaActions';
 import { readPoster } from '@/lib/admin/posterAI';
 import { setReportStatus } from '@/lib/admin/reportActions';
+import { draftPickComment } from '@/lib/admin/pickAI';
 import { draftFromReport } from '@/lib/admin/reportAI';
 import type { ShowDraft } from '@/lib/admin/showDraft';
 import { deleteShow, saveShow, type ShowInput } from '@/lib/admin/showActions';
@@ -78,12 +79,14 @@ function toInput(show?: ShowForEdit): ShowInput {
       stages: [],
       slots: [],
       kopisId: '',
+      pickComment: '',
       details: {},
     };
   }
   return {
     ...show,
     kopisId: show.kopisId ?? '',
+    pickComment: show.pickComment ?? '',
     details: show.details ?? {},
     image: show.image ?? '',
     description: show.description ?? '',
@@ -278,6 +281,22 @@ export default function ShowForm({ show, artists, report, takenIds = [] }: Props
       const result = await readPoster(form.image).catch(() => ({ error: '포스터를 읽지 못했어요. 잠시 뒤 다시 시도해주세요.', draft: undefined }));
       if (result.draft) applyDraft(result.draft, '포스터');
       else toast.error(result.error);
+    });
+
+  // Pick 코멘트 초안: 칸에 적어둔 글이 있으면 메모로 보고 그걸 바탕으로 쓴다. 바꾼 뒤 되돌릴 수 있다.
+  const [isDraftingPick, startDraftingPick] = useTransition();
+  const draftPick = () =>
+    startDraftingPick(async () => {
+      const previous = form.pickComment;
+      const result = await draftPickComment({ showId: show!.id, memo: previous }).catch(() => ({
+        error: '초안을 쓰지 못했어요. 잠시 뒤 다시 시도해주세요.',
+        comment: undefined,
+      }));
+      if (!result.comment) return void toast.error(result.error);
+      set('pickComment', result.comment);
+      toast.success(previous.trim() ? '메모를 바탕으로 초안을 썼어요. 다듬어주세요.' : '초안을 썼어요. 다듬어주세요.', {
+        action: { label: '되돌리기', onClick: () => set('pickComment', previous) },
+      });
     });
 
   const submit = (event: React.FormEvent) => {
@@ -488,6 +507,27 @@ export default function ShowForm({ show, artists, report, takenIds = [] }: Props
           <Label htmlFor="soldOut" className="font-normal">
             매진
           </Label>
+        </div>
+      </Section>
+
+      <Section
+        title="Pick"
+        description="코멘트를 적으면 Pick 공연이 돼요. 공개 상태면 공연이 끝날 때까지 홈 Pick 에 날짜순으로 실려요. 비우면 빠져요."
+      >
+        <Textarea
+          rows={3}
+          value={form.pickComment}
+          onChange={(e) => set('pickComment', e.target.value)}
+          placeholder="왜 이 공연인지 한두 줄. 키워드만 적고 ‘메모로 초안 쓰기’를 눌러도 돼요."
+          aria-label="Pick 코멘트"
+        />
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={!show || isDraftingPick} onClick={draftPick}>
+            <Sparkles /> {isDraftingPick ? '쓰는 중…' : form.pickComment.trim() ? '메모로 초안 쓰기' : 'AI 초안'}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {show ? '저장된 라인업과 아티스트 노트를 바탕으로 써요.' : '공연을 먼저 저장하면 AI 초안을 쓸 수 있어요.'}
+          </span>
         </div>
       </Section>
 
@@ -908,7 +948,7 @@ export default function ShowForm({ show, artists, report, takenIds = [] }: Props
         {show && (
           <ConfirmButton
             title={`${show.title} 을(를) 지울까요?`}
-            description="찜·담은 무대 기록도 같이 지워지고 되돌릴 수 없어요. Pick 에 들어간 공연은 지울 수 없어요."
+            description="찜·담은 무대 기록도 같이 지워지고 되돌릴 수 없어요."
             onConfirm={remove}
             disabled={isPending}
             variant="outline"

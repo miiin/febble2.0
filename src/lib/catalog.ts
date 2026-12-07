@@ -1,4 +1,4 @@
-// 공연·아티스트·Pick 을 DB 에서 읽는다. 화면은 mock 과 같은 모양(Show, Artist, PickIssue)으로 받는다.
+// 공연·아티스트를 DB 에서 읽는다. 화면은 mock 과 같은 모양(Show, Artist)으로 받는다.
 // 카탈로그는 작아서 통째로 한 번 읽어 캐시하고, 개별 조회는 그 안에서 찾는다.
 // CMS 에서 수정하면 revalidateTag('catalog') 로 갱신한다.
 import 'server-only';
@@ -8,7 +8,6 @@ import { connection } from 'next/server';
 import { db } from '@/db';
 import * as t from '@/db/schema';
 import type { Artist } from '@/mocks/artists';
-import type { PickIssue } from '@/mocks/picks';
 import type { Show } from '@/mocks/shows';
 
 const hhmm = (time: string) => time.slice(0, 5);
@@ -22,7 +21,7 @@ export async function getCatalog() {
 
 /** 캐시 없이 DB 에서 바로 읽는다. */
 async function loadCatalog() {
-  const [artistRows, showRows, lineupRows, vendorRows, stageRows, slotRows, issueRows, itemRows] = await Promise.all([
+  const [artistRows, showRows, lineupRows, vendorRows, stageRows, slotRows] = await Promise.all([
     db
       .select({
         id: t.artists.id,
@@ -54,6 +53,7 @@ async function loadCatalog() {
         price: t.shows.price,
         soldOut: t.shows.soldOut,
         details: t.shows.details,
+        pickComment: t.shows.pickComment,
         createdAt: t.shows.createdAt,
         publishedAt: t.shows.publishedAt,
         // 화면은 공연 현지 시각 'YYYY-MM-DD HH:mm' 을 쓴다.
@@ -66,8 +66,6 @@ async function loadCatalog() {
     db.select().from(t.ticketVendors).orderBy(asc(t.ticketVendors.position)),
     db.select().from(t.stages).orderBy(asc(t.stages.position)),
     db.select().from(t.timetableSlots).orderBy(asc(t.timetableSlots.date), asc(t.timetableSlots.startTime)),
-    db.select().from(t.pickIssues).where(eq(t.pickIssues.isPublished, true)).orderBy(desc(t.pickIssues.vol)),
-    db.select().from(t.pickItems).orderBy(asc(t.pickItems.position)),
   ]);
 
   // 사진: 업로드한 사진이 있으면 그것, 없으면 Spotify 프로필 사진.
@@ -99,6 +97,7 @@ async function loadCatalog() {
       soldOut: row.soldOut,
       ticketOpenAt: row.ticketOpenAt ?? undefined,
       details: row.details ?? undefined,
+      pickComment: row.pickComment ?? undefined,
       createdAt: row.createdAt.toISOString().slice(0, 10),
       publishedAt: row.publishedAt?.toISOString(),
       timetable:
@@ -118,24 +117,7 @@ async function loadCatalog() {
     };
   });
 
-  // 비공개 공연을 고른 항목은 빼고, 메인이 빠진 호는 숨긴다.
-  const publishedIds = new Set(shows.map((show) => show.id));
-  const pickIssues: PickIssue[] = issueRows.flatMap((issue) => {
-    const items = itemRows.filter((item) => item.issueVol === issue.vol && publishedIds.has(item.showId));
-    const main = items.find((item) => item.isMain);
-    if (!main) return [];
-    return [
-      {
-        vol: issue.vol,
-        publishedAt: issue.publishedAt,
-        curator: issue.curator,
-        main: { showId: main.showId, description: main.description },
-        others: items.filter((item) => !item.isMain).map(({ showId, description }) => ({ showId, description })),
-      },
-    ];
-  });
-
-  return { shows, artists, pickIssues };
+  return { shows, artists };
 }
 
 export async function getShows() {
@@ -165,13 +147,4 @@ export async function getArtists() {
 
 export async function getArtist(id: string) {
   return findFresh((catalog) => catalog.artists.find((artist) => artist.id === id));
-}
-
-/** 최신 호가 앞에 온다. */
-export async function getPickIssues() {
-  return (await getCatalog()).pickIssues;
-}
-
-export async function getIssue(vol: number) {
-  return findFresh((catalog) => catalog.pickIssues.find((issue) => issue.vol === vol));
 }
