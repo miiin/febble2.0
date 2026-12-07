@@ -69,7 +69,8 @@ async function ShowDetail({ id }: { id: string }) {
         <h1 className="mt-1 font-display text-[28px] leading-tight tracking-[-0.02em]">{show.title}</h1>
         {show.description && <p className="mt-3 text-sm leading-relaxed tracking-[-0.04em] whitespace-pre-line">{show.description}</p>}
         {show.pickComment && (
-          <div className="mt-4 border-y border-black py-3">
+          // 아래 선은 바로 이어지는 정보표(일시)의 위 선이 맡는다 (선이 두 줄로 겹치지 않게).
+          <div className="mt-4 border-t border-black pt-3">
             <p className="flex items-baseline">
               <span className="font-display text-sm font-medium tracking-[-0.02em]">Febble</span>
               <span className="font-serif text-base">Pick</span>
