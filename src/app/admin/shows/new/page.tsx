@@ -4,6 +4,9 @@ import { requireAdmin } from '@/lib/admin/guard';
 import { getReport, listArtistOptions, listShowOptions } from '@/lib/admin/queries';
 
 // ?report=<id> 로 오면 그 제보를 폼 위에 보여주고, 저장하면 제보를 '추가함'으로 바꾼다.
+// 관리자 확인(세션)이 먼저라 이동이 서버 응답을 기다린다.
+export const instant = false;
+
 export default async function NewShowPage({ searchParams }: PageProps<'/admin/shows/new'>) {
   await requireAdmin();
   const reportId = Number((await searchParams).report);

@@ -5,6 +5,9 @@ import { requireAdmin } from '@/lib/admin/guard';
 import { listPickIssues, listShowOptions } from '@/lib/admin/queries';
 import { formatVol } from '@/mocks/picks';
 
+// 관리자 확인(세션)이 먼저라 이동이 서버 응답을 기다린다.
+export const instant = false;
+
 export default async function AdminPicksPage() {
   await requireAdmin();
   const [issues, shows] = await Promise.all([listPickIssues(), listShowOptions()]);

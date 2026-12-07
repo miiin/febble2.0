@@ -5,6 +5,9 @@ import { cn } from '@/lib/utils';
 import { requireAdmin } from '@/lib/admin/guard';
 import { getDashboardCounts } from '@/lib/admin/queries';
 
+// 관리자 확인(세션)이 먼저라 이동이 서버 응답을 기다린다.
+export const instant = false;
+
 export default async function AdminHomePage() {
   const user = await requireAdmin();
   const counts = await getDashboardCounts();

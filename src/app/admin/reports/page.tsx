@@ -29,6 +29,9 @@ const FIT_FILTER = [
 type FitFilter = (typeof FIT_FILTER)[number][0];
 const FIT_ORDER = { fit: 0, unsure: 1, none: 1, unfit: 2 } as const;
 
+// 관리자 확인(세션)이 먼저라 이동이 서버 응답을 기다린다.
+export const instant = false;
+
 export default async function AdminReportsPage({ searchParams }: PageProps<'/admin/reports'>) {
   await requireAdmin();
   const params = await searchParams;
