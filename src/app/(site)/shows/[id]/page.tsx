@@ -1,4 +1,5 @@
 import { cloneElement, Suspense } from 'react';
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import AddShowToCalendar from '@/components/calendar/AddShowToCalendar';
 import Lineup from '@/components/show/Lineup';
@@ -9,8 +10,9 @@ import SectionTitle from '@/components/ui/SectionTitle';
 import Thumb from '@/components/ui/Thumb';
 import { getArtist, getShow, getShows } from '@/lib/catalog';
 import { formatRange, formatShort } from '@/lib/date';
+import { getToday } from '@/lib/today';
 import { getCurrentUser, getPickedSlotIds } from '@/lib/user';
-import { CATEGORY_LABEL, DEFAULT_TIME_ZONE, getTicketStatus, MOCK_TODAY } from '@/mocks/shows';
+import { CATEGORY_LABEL, DEFAULT_TIME_ZONE, getTicketStatus } from '@/mocks/shows';
 
 export async function generateStaticParams() {
   return (await getShows()).map((show) => ({ id: show.id }));
@@ -57,10 +59,25 @@ async function ShowDetail({ id }: { id: string }) {
   return (
     <main>
       <div className="px-4 pt-6">
-        <Thumb src={show.image} alt={show.title} className="aspect-square w-full" />
+        {/* 포스터는 세로로 긴 경우가 많아 자르지 않고 원래 비율 그대로 보여준다. */}
+        {show.image ? (
+          <Image src={show.image} alt={show.title} width={0} height={0} sizes="480px" priority className="h-auto w-full" />
+        ) : (
+          <Thumb alt={show.title} className="aspect-[3/4] w-full" />
+        )}
         <span className="mt-4 inline-block font-plex text-xs italic">{CATEGORY_LABEL[show.category]}</span>
         <h1 className="mt-1 font-display text-[28px] leading-tight tracking-[-0.02em]">{show.title}</h1>
         {show.description && <p className="mt-3 text-sm leading-relaxed tracking-[-0.04em] whitespace-pre-line">{show.description}</p>}
+        {show.pickComment && (
+          // 아래 선은 바로 이어지는 정보표(일시)의 위 선이 맡는다 (선이 두 줄로 겹치지 않게).
+          <div className="mt-4 border-t border-black pt-3">
+            <p className="flex items-baseline">
+              <span className="font-display text-sm font-medium tracking-[-0.02em]">Febble</span>
+              <span className="font-serif text-base">Pick</span>
+            </p>
+            <p className="mt-1 text-sm leading-relaxed tracking-[-0.04em] whitespace-pre-line">{show.pickComment}</p>
+          </div>
+        )}
 
         <dl className="mt-5 border-t border-black text-sm">
           {info.map((row) => (
@@ -107,7 +124,7 @@ async function ShowDetail({ id }: { id: string }) {
 
       <ShowActionBar
         showId={show.id}
-        status={getTicketStatus(show, MOCK_TODAY)}
+        status={getTicketStatus(show, await getToday())}
         vendors={show.ticketVendors}
         ticketOpenAt={show.ticketOpenAt}
         hasTimetable={!!show.timetable}

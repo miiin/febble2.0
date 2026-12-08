@@ -1,21 +1,24 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import PickIssueView from '@/components/pick/PickIssueView';
+import PickView, { upcomingPicks } from '@/components/pick/PickView';
 import { getCatalog } from '@/lib/catalog';
-import { formatVol } from '@/mocks/picks';
+import { getToday } from '@/lib/today';
 
+const LIMIT = 5;
+
+// 홈 Pick: 끝나지 않은 Pick 공연을 가까운 날짜순으로 LIMIT 개. 없으면 섹션을 그리지 않는다.
 export default async function PickSection() {
-  const { pickIssues, shows } = await getCatalog();
-  const [issue, ...past] = pickIssues;
-  if (!issue) return null;
+  const [{ shows }, today] = await Promise.all([getCatalog(), getToday()]);
+  const picks = upcomingPicks(shows, today);
+  if (picks.length === 0) return null;
 
   return (
     <section className="pt-8">
-      <PickIssueView issue={issue} label="이번 호에 고른 공연" shows={shows} />
+      <PickView shows={picks.slice(0, LIMIT)} today={today} />
 
-      {past.length > 0 && (
+      {picks.length > LIMIT && (
         <Link href="/pick" className="flex items-center justify-between px-4 py-3 text-xs">
-          지난 호 보기 {formatVol(past.at(-1)!.vol)} — {formatVol(past[0].vol)}
+          Pick 공연 {picks.length}개 모두 보기
           <Image src="/images/icon/arrow.svg" alt="" width={14} height={9} />
         </Link>
       )}

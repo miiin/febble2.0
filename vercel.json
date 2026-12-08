@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/kopis", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/kopis-add", "schedule": "0 1 * * *" }
+  ]
+}

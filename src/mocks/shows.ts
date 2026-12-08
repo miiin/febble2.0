@@ -2,9 +2,6 @@
 // 백엔드는 이 구조에 맞춰 설계한다.
 import type { ShowDetails } from '@/db/schema';
 
-/** 로그인·서버 연동 전 기준 날짜. 실제 연동 시 서버의 오늘 날짜로 바꾼다. */
-export const MOCK_TODAY = '2026-11-18';
-
 export type ShowCategory = 'indie' | 'overseas' | 'festival';
 
 export const CATEGORY_LABEL: Record<ShowCategory, string> = {
@@ -47,15 +44,20 @@ export type Show = {
   ticketOpenAt?: string; // 'YYYY-MM-DD HH:mm'
   /** DB 등록일 'YYYY-MM-DD'. 홈 For you 의 '새공연' 배지에 쓴다 (mock 에는 없음). */
   createdAt?: string;
+  /** 처음 공개한 시각 (ISO). Following 의 NEW 에 쓴다 (mock 에는 없음). */
+  publishedAt?: string;
   /** 어드민이 직접 넣은 공연 안내 (공연 시간·관람 연령·이미지 등) */
   details?: ShowDetails;
   /** 페스티벌 시간표. 없으면 라인업만 보여준다. */
   timetable?: { stages: Stage[]; slots: TimetableSlot[] };
+  /** Febble Pick 에디터 코멘트. 있으면 Pick 공연 */
+  pickComment?: string;
 };
 
 export const shows: Show[] = [
   {
     id: 'wednesday-seoul',
+    pickComment: '슈게이즈 굉음 위로 컨츄리 기타가 긁고 지나간다. 눅눅한데 이상하게 건조한 밴드.\n이 공연장에 오는 사람들은 서로 알아볼 거다.',
     category: 'overseas',
     title: 'Wednesday Live in Seoul',
     artistIds: ['wednesday'],
@@ -70,6 +72,7 @@ export const shows: Show[] = [
   },
   {
     id: 'lee-taehoon-listening',
+    pickComment: '신당동의 작은 스피커 스튜디오에서 새 앨범에 대해 곡마다 이야기합니다.',
     category: 'indie',
     title: '이태훈 솔로 앨범 음감회',
     artistIds: ['lee-taehoon'],
@@ -83,6 +86,7 @@ export const shows: Show[] = [
   },
   {
     id: 'bongje-solo',
+    pickComment: '올해 마지막 단독공연. 새 EP 수록곡을 처음으로 라이브로 들려줍니다.',
     category: 'indie',
     title: '봉제인간 단독공연',
     artistIds: ['bongje'],
@@ -96,6 +100,7 @@ export const shows: Show[] = [
   },
   {
     id: 'hanroro-solo',
+    pickComment: '이틀 동안 셋리스트를 다르게 꾸린 단독공연.',
     category: 'indie',
     title: '한로로 단독공연',
     artistIds: ['hanroro'],
@@ -104,7 +109,10 @@ export const shows: Show[] = [
     startTime: '18:00',
     venue: '무신사 개러지',
     price: '55,000원',
-    ticketVendors: [{ name: '멜론티켓', url: 'https://ticket.melon.com' }, { name: 'YES24 티켓', url: 'https://ticket.yes24.com' }],
+    ticketVendors: [
+      { name: '멜론티켓', url: 'https://ticket.melon.com' },
+      { name: 'YES24 티켓', url: 'https://ticket.yes24.com' },
+    ],
   },
   {
     id: 'sumin-live',
@@ -155,7 +163,10 @@ export const shows: Show[] = [
     startTime: '20:00',
     venue: '올림픽홀',
     price: '121,000원',
-    ticketVendors: [{ name: '인터파크 티켓', url: 'https://tickets.interpark.com' }, { name: '멜론티켓', url: 'https://ticket.melon.com' }],
+    ticketVendors: [
+      { name: '인터파크 티켓', url: 'https://tickets.interpark.com' },
+      { name: '멜론티켓', url: 'https://ticket.melon.com' },
+    ],
     ticketOpenAt: '2026-11-27 12:00',
   },
   {
@@ -179,7 +190,10 @@ export const shows: Show[] = [
     endDate: '2027-10-02',
     venue: '삼락생태공원, 부산',
     price: '1일권 99,000원 / 2일권 165,000원',
-    ticketVendors: [{ name: '인터파크 티켓', url: 'https://tickets.interpark.com' }, { name: 'YES24 티켓', url: 'https://ticket.yes24.com' }],
+    ticketVendors: [
+      { name: '인터파크 티켓', url: 'https://tickets.interpark.com' },
+      { name: 'YES24 티켓', url: 'https://ticket.yes24.com' },
+    ],
     ticketOpenAt: '2026-12-10 14:00',
     timetable: {
       stages: [

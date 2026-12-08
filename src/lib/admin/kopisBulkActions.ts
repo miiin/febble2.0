@@ -8,12 +8,9 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { db } from '@/db';
 import { artists as artistsTable, reports } from '@/db/schema';
 import { assertAdmin } from '@/lib/admin/guard';
+import { addKopisShow } from '@/lib/admin/kopisAddShow';
 import { fillCast, matchCast } from '@/lib/admin/kopisCast';
-import { kopisBaseDraft, kopisVenue } from '@/lib/admin/kopisDraft';
 import { listArtistOptions } from '@/lib/admin/queries';
-import { copyRemoteImage } from '@/lib/admin/remoteImage';
-import { saveShow } from '@/lib/admin/showActions';
-import { getKopisShow } from '@/lib/kopis';
 import { artistSlug, uniqueSlug } from '@/lib/slug';
 import { searchArtists } from '@/lib/spotify';
 
@@ -87,19 +84,19 @@ export async function addKopisShows(ids: number[], options: { newArtists: string
   let added = 0;
   // KOPIS 요청이 몰리지 않게 하나씩 처리한다.
   for (const report of rows) {
-    const error = await addOne(report, artists, options.publish);
+    const error = await addKopisShow(report, artists, options.publish);
     if (error) failed.push({ title: report.title, error });
     else added++;
   }
-  if (createdArtists) updateTag('catalog');
+  if (createdArtists || added) updateTag('catalog');
   revalidatePath('/admin/reports');
   return { added, createdArtists, failed };
 }
 
-/** 이름만으로 아티스트를 만든다. id 는 이름으로 자동, Spotify 에 이름이 똑같은 아티스트가 있으면 연결한다. 만든 수를 돌려준다. */
+/** 이름만으로 아티스트를 만든다. id 는 이름으로 자동, Spotify 에 이름이 똑같은 아티스트가 있으면 연결하고 장르도 가져온다. 만든 수를 돌려준다. */
 async function createArtists(names: string[]) {
   const existing = await listArtistOptions();
-  const knownNames = new Set(existing.map((artist) => normalize(artist.name)));
+  const knownNames = new Set(existing.flatMap((artist) => [artist.name, ...artist.aliases].map(normalize)));
   const takenIds = new Set(existing.map((artist) => artist.id));
   let created = 0;
   for (const raw of names) {
@@ -110,63 +107,10 @@ async function createArtists(names: string[]) {
     const spotify = (await searchArtists(name, 5).catch(() => [])).find((artist) => normalize(artist.name) === normalize(name));
     const id = uniqueSlug(artistSlug(name) || 'artist', takenIds);
     takenIds.add(id);
-    await db.insert(artistsTable).values({ id, name, spotifyArtistId: spotify?.id ?? null, spotifyImageUrl: spotify?.imageLarge ?? null });
+    await db
+      .insert(artistsTable)
+      .values({ id, name, genres: spotify?.genres ?? [], spotifyArtistId: spotify?.id ?? null, spotifyImageUrl: spotify?.imageLarge ?? null });
     created++;
   }
   return created;
 }
-
-/** 실패하면 이유를 돌려준다. */
-async function addOne(report: typeof reports.$inferSelect, artists: { id: string; name: string }[], publish: boolean) {
-  const externalId = report.externalId ?? '';
-  const kopis = await getKopisShow(externalId).catch(() => undefined);
-
-  // 상세를 받지 못하면 가져올 때 저장한 목록 정보(이름·날짜·공연장)로 만든다.
-  let draft;
-  if (kopis) {
-    draft = kopisBaseDraft(kopis);
-  } else {
-    const [startDate, endDate = startDate] = (report.date ?? '').split(' ~ ');
-    const venue = report.venue?.match(/^(.*) \(([^()]*)\)$/); // "롤링홀 (서울특별시)"
-    draft = {
-      title: report.title,
-      category: 'indie' as const,
-      startDate,
-      endDate,
-      startTime: null,
-      venue: venue ? kopisVenue(venue[1], venue[2]) : report.venue,
-      timeZone: 'Asia/Seoul',
-      price: null,
-      ticketVendors: [],
-    };
-  }
-
-  const result = await saveShow(null, {
-    id: `kopis-${externalId.toLowerCase()}`,
-    category: draft.category ?? 'indie',
-    title: draft.title ?? report.title,
-    startDate: draft.startDate ?? '',
-    endDate: draft.endDate ?? draft.startDate ?? '',
-    startTime: draft.startTime ?? '',
-    timeZone: 'Asia/Seoul',
-    venue: draft.venue ?? '',
-    image: (await copyPoster(kopis?.poster ?? report.poster)) ?? '',
-    description: '',
-    price: draft.price ?? '',
-    ticketOpenAt: '',
-    soldOut: false,
-    isPublished: publish,
-    // 출연진 순서대로, 그다음 공연 이름에 나온 아티스트
-    artistIds: matchCast(kopis?.cast ?? report.cast, report.title, artists).artistIds,
-    vendors: draft.ticketVendors.flatMap((vendor) => (vendor.url && /^https?:\/\//.test(vendor.url) ? [{ name: vendor.name, url: vendor.url }] : [])),
-    stages: [],
-    slots: [],
-    kopisId: externalId,
-    details: {}, // 공연 안내는 필요한 공연에만 어드민이 직접 넣는다
-  });
-  if (result.error) return result.error;
-  await db.update(reports).set({ status: 'added' }).where(eq(reports.id, report.id));
-}
-
-/** KOPIS 포스터를 R2 로 복사한다. 실패하면 포스터 없이 만든다. */
-const copyPoster = async (url: string | null | undefined) => (url ? copyRemoteImage(url) : undefined);

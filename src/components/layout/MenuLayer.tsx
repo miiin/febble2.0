@@ -9,7 +9,7 @@ const LINKS = [
   { href: '/shows', label: 'Shows', sub: '전체 공연' },
   { href: '/shows?category=festival', label: 'Festivals', sub: '페스티벌' },
   { href: '/artists', label: 'Artists', sub: '아티스트' },
-  { href: '/pick', label: 'Pick', sub: '지난 호' },
+  { href: '/pick', label: 'Pick', sub: '에디터 추천' },
   { href: '/tickets', label: 'Tickets', sub: '티켓 오픈 일정' },
 ];
 

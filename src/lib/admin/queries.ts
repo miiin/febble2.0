@@ -44,8 +44,16 @@ export async function listShows() {
       venue: t.shows.venue,
       isPublished: t.shows.isPublished,
       soldOut: t.shows.soldOut,
+      isPick: sql<boolean>`${t.shows.pickComment} IS NOT NULL`,
+      // 라인업에 연결된 아티스트 이름 (순서대로). 조인이 있어야 drizzle 이 sql 안의 컬럼에 테이블 이름을 붙인다.
+      lineup: sql<
+        string[]
+      >`coalesce(array_agg(${t.artists.name} ORDER BY ${t.showArtists.position}) FILTER (WHERE ${t.artists.id} IS NOT NULL), '{}')`,
     })
     .from(t.shows)
+    .leftJoin(t.showArtists, eq(t.showArtists.showId, t.shows.id))
+    .leftJoin(t.artists, eq(t.artists.id, t.showArtists.artistId))
+    .groupBy(t.shows.id)
     .orderBy(desc(t.shows.startDate));
 }
 
@@ -67,6 +75,7 @@ export async function getShowForEdit(id: string) {
       soldOut: t.shows.soldOut,
       isPublished: t.shows.isPublished,
       kopisId: t.shows.kopisId,
+      pickComment: t.shows.pickComment,
       details: t.shows.details,
       // 입력칸(datetime-local)은 공연 현지 시각을 쓴다.
       ticketOpenAt: sql<string | null>`to_char(${t.shows.ticketOpenAt} AT TIME ZONE ${t.shows.timeZone}, 'YYYY-MM-DD"T"HH24:MI')`,
@@ -101,36 +110,13 @@ export async function getShowForEdit(id: string) {
 
 export type ShowForEdit = NonNullable<Awaited<ReturnType<typeof getShowForEdit>>>;
 
-/** 선택 목록용 (라인업·Pick) */
+/** 선택 목록용 (라인업) */
 export async function listArtistOptions() {
-  return db.select({ id: t.artists.id, name: t.artists.name }).from(t.artists).orderBy(asc(t.artists.name));
+  return db.select({ id: t.artists.id, name: t.artists.name, aliases: t.artists.aliases }).from(t.artists).orderBy(asc(t.artists.name));
 }
 
 export async function listShowOptions() {
   return db.select({ id: t.shows.id, title: t.shows.title, startDate: t.shows.startDate }).from(t.shows).orderBy(desc(t.shows.startDate));
-}
-
-export async function listPickIssues() {
-  return db
-    .select({
-      vol: t.pickIssues.vol,
-      publishedAt: t.pickIssues.publishedAt,
-      curator: t.pickIssues.curator,
-      isPublished: t.pickIssues.isPublished,
-      items: count(t.pickItems.showId),
-      main: sql<string | null>`max(CASE WHEN ${t.pickItems.isMain} THEN ${t.pickItems.showId} END)`,
-    })
-    .from(t.pickIssues)
-    .leftJoin(t.pickItems, eq(t.pickItems.issueVol, t.pickIssues.vol))
-    .groupBy(t.pickIssues.vol)
-    .orderBy(desc(t.pickIssues.vol));
-}
-
-export async function getPickIssueForEdit(vol: number) {
-  const [issue] = await db.select().from(t.pickIssues).where(eq(t.pickIssues.vol, vol));
-  if (!issue) return undefined;
-  const items = await db.select().from(t.pickItems).where(eq(t.pickItems.issueVol, vol)).orderBy(asc(t.pickItems.position));
-  return { ...issue, items: items.map(({ showId, description, isMain }) => ({ showId, description, isMain })) };
 }
 
 export async function getReport(id: number) {
@@ -164,21 +150,52 @@ export async function countKopisReports() {
 /** KOPIS 공연과 febble 의 관련을 찾는 데 쓰는 아티스트 이름·공연장 */
 export async function getRelevanceHints() {
   const [artistRows, venueRows] = await Promise.all([
-    db.select({ name: t.artists.name }).from(t.artists),
+    db.select({ name: t.artists.name, aliases: t.artists.aliases }).from(t.artists),
     db.selectDistinct({ venue: t.shows.venue }).from(t.shows),
   ]);
-  return { artists: artistRows.map((row) => row.name), venues: venueRows.map((row) => row.venue) };
+  return { artists: artistRows.flatMap((row) => [row.name, ...row.aliases]), venues: venueRows.map((row) => row.venue) };
 }
 
 export async function getDashboardCounts() {
   const [row] = (
-    await db.execute<{ shows: number; unpublished: number; artists: number; issues: number; pending: number; users: number }>(sql`SELECT
+    await db.execute<{ shows: number; unpublished: number; artists: number; picks: number; pending: number; users: number }>(sql`SELECT
       (SELECT count(*) FROM shows)::int AS shows,
       (SELECT count(*) FROM shows WHERE NOT is_published)::int AS unpublished,
       (SELECT count(*) FROM artists)::int AS artists,
-      (SELECT count(*) FROM pick_issues)::int AS issues,
+      (SELECT count(*) FROM shows WHERE pick_comment IS NOT NULL AND end_date >= (now() AT TIME ZONE 'Asia/Seoul')::date)::int AS picks,
       (SELECT count(*) FROM reports WHERE status = 'pending' AND source = 'user')::int AS pending,
       (SELECT count(*) FROM users)::int AS users`)
   ).rows;
   return row;
+}
+
+/** 대시보드 할 일: 끝나지 않은 공연 중 손볼 것과 처리할 제보 */
+export async function getTodo() {
+  const today = sql`(now() AT TIME ZONE 'Asia/Seoul')::date`;
+  const [upcoming, [reportRow]] = await Promise.all([
+    db
+      .select({
+        id: t.shows.id,
+        title: t.shows.title,
+        startDate: t.shows.startDate,
+        isPublished: t.shows.isPublished,
+        hasImage: sql<boolean>`${t.shows.image} IS NOT NULL`,
+        isPick: sql<boolean>`${t.shows.pickComment} IS NOT NULL`,
+        // 서브쿼리 안에서는 drizzle 이 컬럼에 테이블 이름을 붙이지 않아 shows.id 를 직접 쓴다.
+        hasLineup: sql<boolean>`EXISTS (SELECT 1 FROM show_artists sa WHERE sa.show_id = shows.id)`,
+        hasVendor: sql<boolean>`EXISTS (SELECT 1 FROM ticket_vendors tv WHERE tv.show_id = shows.id)`,
+      })
+      .from(t.shows)
+      .where(sql`${t.shows.endDate} >= ${today}`)
+      .orderBy(asc(t.shows.startDate)),
+    db
+      .select({
+        user: sql<number>`count(*) FILTER (WHERE ${t.reports.source} = 'user')::int`,
+        // 끝난 공연은 세지 않는다 (date 뒤 10자가 끝나는 날)
+        kopisUnsure: sql<number>`count(*) FILTER (WHERE ${t.reports.source} = 'kopis' AND ${t.reports.fit} = 'unsure' AND right(${t.reports.date}, 10) >= ${today}::text)::int`,
+      })
+      .from(t.reports)
+      .where(eq(t.reports.status, 'pending')),
+  ]);
+  return { upcoming, reports: reportRow };
 }
